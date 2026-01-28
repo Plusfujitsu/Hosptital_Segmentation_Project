@@ -1,0 +1,74 @@
+# Medical Traffic Anomaly Detection
+
+anomaly_detection:
+  collection_sources:
+    netflow:
+      enabled: true
+      exporters: [10.10.100.50]
+      sampling: 1:100
+    
+    sflow:
+      enabled: true
+      agents: [10.10.20.1]
+      sampling: 1:1000
+    
+    span:
+      - source: GigabitEthernet0/1
+        destination: 10.10.100.60
+  
+  baseline_profiles:
+    medical_device_traffic:
+      ventilator:
+        normal_bandwidth: 10-50kbps
+        normal_connections: 1-3/hour
+        expected_protocols: [modbus, tcp/443]
+      
+      patient_monitor:
+        normal_bandwidth: 50-200kbps
+        normal_connections: 5-10/hour
+        expected_protocols: [hl7, dicom]
+  
+  detection_rules:
+    - name: MEDICAL_DEVICE_SCAN
+      condition: "medical_device.connection_attempts > 10/min"
+      severity: critical
+      action: [alert, quarantine]
+    
+    - name: BANDWIDTH_ANOMALY
+      condition: "medical_device.bandwidth > 3 * baseline_avg"
+      severity: high
+      action: [alert, throttle]
+    
+    - name: UNUSUAL_PROTOCOL
+      condition: "medical_device.protocol NOT IN expected_protocols"
+      severity: high
+      action: [alert, block]
+  
+  machine_learning:
+    enabled: true
+    model: lstm_autoencoder
+    training_interval: 7 days
+    features:
+      - bytes_per_second
+      - packets_per_second
+      - unique_destinations
+      - protocol_distribution
+      - port_activity
+  
+  alerting:
+    email:
+      recipients:
+        - soc@hospital.org
+        - network_team@hospital.org
+      thresholds:
+        critical: immediate
+        high: 5 minutes
+        medium: 15 minutes
+    
+    syslog:
+      server: 10.10.100.70
+      facility: local4
+    
+    snmp_trap:
+      enabled: true
+      community: $encrypted_community

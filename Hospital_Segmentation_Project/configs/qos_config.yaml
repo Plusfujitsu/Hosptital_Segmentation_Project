@@ -1,0 +1,69 @@
+# Quality of Service Configuration
+# Telemedicine Traffic Prioritization
+
+qos_policy:
+  name: TELEMEDICINE_QOS
+  description: "Guaranteed <100ms jitter for telemedicine"
+  
+  class_maps:
+    - name: VOICE_EMERGENCY
+      match:
+        dscp: ef
+        protocol: rtp
+        access_group: 110
+    
+    - name: VIDEO_CONSULTATION
+      match:
+        dscp: af41
+        protocol: rtp
+        access_group: 120
+      
+    - name: MEDICAL_IMAGING
+      match:
+        dscp: af21
+        protocol: tcp
+        port_range: [50000-51000]
+  
+  policy_maps:
+    - name: WAN_EDGE_POLICY
+      classes:
+        - class: VOICE_EMERGENCY
+          priority:
+            percent: 20
+          police: 10m
+          set:
+            dscp: ef
+        
+        - class: VIDEO_CONSULTATION
+          bandwidth:
+            percent: 40
+          queue_limit: 100
+          set:
+            dscp: af41
+        
+        - class: MEDICAL_IMAGING
+          bandwidth:
+            percent: 30
+          queue_limit: 200
+  
+  interface_application:
+    wan_interfaces:
+      - interface: GigabitEthernet0/0
+        direction: out
+        service_policy: WAN_EDGE_POLICY
+    
+    lan_interfaces:
+      - interface: GigabitEthernet0/1
+        description: "Telemedicine VLAN"
+        trust: dscp
+        auto_qos: video
+
+performance_targets:
+  telemedicine_video:
+    max_jitter: 100ms
+    max_latency: 150ms
+    packet_loss: <0.1%
+  
+  medical_data:
+    max_latency: 200ms
+    bandwidth_guarantee: 10Mbps

@@ -1,0 +1,64 @@
+# Private VLAN Configuration for Medical Devices
+# ICU Network Segmentation
+
+vlans:
+  primary_vlan: 10
+  community_vlans: []
+  isolated_vlans:
+    - id: 101
+      name: ICU_Ventilators
+      devices:
+        - mac: 00:1A:2B:3C:4D:5E
+          ip: 10.10.10.101
+          type: ventilator
+        - mac: 00:1A:2B:3C:4D:5F
+          ip: 10.10.10.102
+          type: ventilator
+    
+    - id: 102
+      name: ICU_Monitors
+      devices:
+        - mac: 00:1B:2C:3D:4E:5F
+          ip: 10.10.10.201
+          type: patient_monitor
+        - mac: 00:1B:2C:3D:4E:60
+          ip: 10.10.10.202
+          type: patient_monitor
+  
+  promiscuous_ports:
+    - interface: GigabitEthernet1/0/24
+      allowed_vlans: [101, 102]
+      description: "Gateway to medical server"
+
+switch_configuration:
+  access_ports:
+    - interface: GigabitEthernet1/0/1
+      pvlan_mode: isolated
+      pvlan_association: 101
+      host: ventilator_01
+    
+    - interface: GigabitEthernet1/0/2
+      pvlan_mode: isolated
+      pvlan_association: 102
+      host: monitor_01
+  
+  trunk_ports:
+    - interface: GigabitEthernet1/0/48
+      mode: trunk
+      native_vlan: 999
+      allowed_vlans: [10,101,102]
+
+security_policies:
+  medical_device_access:
+    source: [vlan:101, vlan:102]
+    destination: [10.10.20.0/24]  # Medical data server
+    service: [tcp:443, tcp:3389]
+    action: permit
+  
+  inter_device_communication:
+    enabled: false  # Medical devices cannot talk to each other
+  
+  emergency_override:
+    enabled: true
+    trigger: emergency_mode_active
+    action: allow_temporary_communication

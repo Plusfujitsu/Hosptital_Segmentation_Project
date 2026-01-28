@@ -1,0 +1,75 @@
+digraph hospital_network_segmentation {
+    rankdir=TB;
+    node [shape=box, style=filled];
+    
+    // Network Layers
+    subgraph cluster_medical {
+        label="Medical Device Network (Critical)";
+        fillcolor=lightblue;
+        style=filled;
+        
+        ventilator [label="Ventilators\n(PVLAN: Isolated)", shape=cylinder];
+        monitor [label="Patient Monitors\n(PVLAN: Isolated)", shape=cylinder];
+        infusion_pump [label="Infusion Pumps\n(PVLAN: Isolated)", shape=cylinder];
+        
+        medical_switch [label="Access Switch\nPVLAN Enabled\nQoS Priority: 7", shape=ellipse];
+    }
+    
+    subgraph cluster_telemedicine {
+        label="Telemedicine Network";
+        fillcolor=lightgreen;
+        style=filled;
+        
+        video_conf [label="Video Conference\nVLAN 30\nQoS: EF", shape=pentagon];
+        remote_monitoring [label="Remote Monitoring\nVLAN 31\nQoS: AF41", shape=pentagon];
+        
+        telemed_switch [label="Core Switch\nQoS Policing\nNetFlow Export", shape=ellipse];
+    }
+    
+    subgraph cluster_admin {
+        label="Administrative Network";
+        fillcolor=lightyellow;
+        style=filled;
+        
+        admin_pc [label="Admin Workstations\nVLAN 100", shape=house];
+        emr_server [label="EMR System\nVLAN 101", shape=cylinder];
+        
+        admin_switch [label="Distribution Switch\nACL Enabled", shape=ellipse];
+    }
+    
+    // Security Systems
+    firewall [label="Next-Gen Firewall\nZone-Based Policies", shape=octagon, fillcolor=red];
+    ids [label="Anomaly Detection\nSystem\nMachine Learning", shape=diamond, fillcolor=orange];
+    netflow_collector [label="NetFlow Collector\n& Analyzer", shape=parallelogram, fillcolor=purple];
+    
+    // Connections
+    ventilator -> medical_switch [label="CDP/LLDP"];
+    monitor -> medical_switch [label="CDP/LLDP"];
+    infusion_pump -> medical_switch [label="CDP/LLDP"];
+    
+    medical_switch -> telemed_switch [label="Trunk\n802.1Q"];
+    telemed_switch -> admin_switch [label="Routed Link"];
+    
+    video_conf -> telemed_switch;
+    remote_monitoring -> telemed_switch;
+    
+    admin_pc -> admin_switch;
+    emr_server -> admin_switch;
+    
+    telemed_switch -> firewall;
+    firewall -> ids [label="SPAN Port"];
+    telemed_switch -> netflow_collector [label="NetFlow v9", style=dashed];
+    
+    // Workflow
+    subgraph cluster_workflow {
+        label="Security Workflow";
+        fontsize=10;
+        
+        discovery [label="1. Device Discovery\n(CDP/LLDP + NetFlow)", shape=note];
+        classification [label="2. Device Classification\n(Medical vs Admin)", shape=note];
+        segmentation [label="3. Micro-segmentation\n(PVLAN Implementation)", shape=note];
+        monitoring [label="4. Continuous Monitoring\n(Anomaly Detection)", shape=note];
+        
+        discovery -> classification -> segmentation -> monitoring;
+    }
+}
